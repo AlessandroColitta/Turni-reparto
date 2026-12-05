@@ -1126,65 +1126,41 @@ td.cell-sunday-na {
   max-width: 420px;
 }
 
+[hidden] {
+  display: none !important;
+}
+
 /* DESIDERATA VIEW BAR & COLLAPSIBLE QUICK FILL */
 .des-view-bar {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 8px 12px;
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  gap: 10px;
+  gap: 16px;
   flex-wrap: wrap;
   margin-bottom: 10px;
 }
 
+.des-view-picker,
 .des-resident-picker {
-  display: flex;
+  display: inline-flex;
   align-items: center;
   gap: 8px;
-  flex: 1 1 260px;
-  background: var(--surface);
-  border: 1px solid var(--border);
-  border-radius: var(--radius);
-  padding: 6px 10px;
-  box-shadow: var(--shadow);
 }
 
+.des-view-picker select,
 .des-resident-picker select {
-  flex: 1;
   font: inherit;
-  font-weight: 700;
-  font-size: 14px;
-  color: var(--text);
-  border: none;
-  background: transparent;
-  padding: 4px 2px;
-  min-width: 0;
-}
-
-.des-view-toggle {
-  display: inline-flex;
-  background: var(--surface);
-  border: 1px solid var(--border);
-  border-radius: var(--radius);
-  padding: 3px;
-  gap: 3px;
-  margin-left: auto;
-}
-
-.view-toggle-btn {
-  font: inherit;
-  font-size: 12.5px;
+  font-size: 13px;
   font-weight: 600;
-  border: none;
-  background: transparent;
-  color: var(--text-muted);
-  padding: 6px 11px;
+  color: var(--text);
+  padding: 5px 8px;
+  border: 1px solid var(--border);
   border-radius: 6px;
+  background: var(--surface);
   cursor: pointer;
-}
-
-.view-toggle-btn.active {
-  background: var(--primary);
-  color: #fff;
 }
 
 .toolbar-details {
@@ -1429,28 +1405,21 @@ td.cell-sunday-na {
     flex-direction: column;
     align-items: stretch;
     gap: 8px;
+    padding: 10px 12px;
   }
 
+  .des-view-picker,
   .des-resident-picker {
-    flex: none;
-    padding: 8px 12px;
-  }
-
-  .des-resident-picker select {
-    font-size: 16px;
-    min-height: 36px;
-  }
-
-  .des-view-toggle {
-    margin-left: 0;
     width: 100%;
-    display: grid;
-    grid-template-columns: 1fr 1fr;
+    justify-content: space-between;
   }
 
-  .view-toggle-btn {
-    padding: 9px 8px;
-    font-size: 13px;
+  .des-view-picker select,
+  .des-resident-picker select {
+    flex: 1;
+    max-width: 65%;
+    font-size: 16px;
+    min-height: 40px;
   }
 
   .quick-fill-group {

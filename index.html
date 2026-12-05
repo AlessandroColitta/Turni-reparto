@@ -20,7 +20,6 @@
         </span>
         <div>
           <h1>Turni Corsia</h1>
-          <p class="subtitle">Desiderata &amp; Pianificazione Automatica Specializzandi</p>
         </div>
       </div>
 
@@ -63,20 +62,23 @@
     <!-- TAB 1: DESIDERATA -->
     <section id="panelDesiderata" class="tab-panel active" role="tabpanel" aria-labelledby="tabDesiderata">
       <div class="des-view-bar no-print">
-        <div class="des-resident-picker" id="mobileResidentPickerWrap">
-          <label for="mobileResidentSelect" class="toolbar-label">Specializzando:</label>
-          <select id="mobileResidentSelect" aria-label="Seleziona specializzando da compilare"></select>
-        </div>
+        <label class="inline-field des-view-picker" for="desiderataViewSelect">
+          <span class="toolbar-label">Modalità di visualizzazione:</span>
+          <select id="desiderataViewSelect" aria-label="Modalità di visualizzazione desiderata">
+            <option value="cards">Mobile</option>
+            <option value="grid">Computer</option>
+          </select>
+        </label>
 
-        <div class="des-view-toggle" role="group" aria-label="Modalità di visualizzazione desiderata">
-          <button id="btnViewCards" class="view-toggle-btn" type="button">📱 Scheda singola</button>
-          <button id="btnViewGrid" class="view-toggle-btn" type="button">📊 Griglia completa</button>
-        </div>
+        <label class="inline-field des-resident-picker" id="mobileResidentPickerWrap" for="mobileResidentSelect">
+          <span class="toolbar-label">Specializzando:</span>
+          <select id="mobileResidentSelect" aria-label="Seleziona specializzando da compilare"></select>
+        </label>
       </div>
 
       <details id="quickFillDetails" class="toolbar-details no-print" open>
         <summary class="toolbar-summary">
-          <span>⚡ Compilazione rapida per intervallo di giorni</span>
+          <span>Compilazione rapida per intervallo di giorni</span>
           <span class="summary-chevron" aria-hidden="true">▾</span>
         </summary>
         <div class="toolbar">

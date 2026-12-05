@@ -135,10 +135,10 @@
      TAB 1: DESIDERATA (VISTA GRIGLIA + VISTA SCHEDA MOBILE)
      ========================================================================= */
   function setDesiderataViewMode(mode) {
-    desiderataViewMode = mode;
-    const isCards = mode === 'cards';
-    $('btnViewCards').classList.toggle('active', isCards);
-    $('btnViewGrid').classList.toggle('active', !isCards);
+    desiderataViewMode = mode === 'cards' ? 'cards' : 'grid';
+    const isCards = desiderataViewMode === 'cards';
+    const viewSel = $('desiderataViewSelect');
+    if (viewSel) viewSel.value = desiderataViewMode;
     $('desiderataCardsContainer').hidden = !isCards;
     $('desiderataSheetContainer').hidden = isCards;
     $('mobileResidentPickerWrap').hidden = !isCards;
@@ -1451,9 +1451,10 @@
       $('quickFillDetails').open = false;
     }
 
-    // View toggle desiderata (Scheda singola vs Griglia completa)
-    $('btnViewCards').addEventListener('click', () => setDesiderataViewMode('cards'));
-    $('btnViewGrid').addEventListener('click', () => setDesiderataViewMode('grid'));
+    // Selettore modalità di visualizzazione desiderata (Mobile vs Computer)
+    $('desiderataViewSelect').addEventListener('change', (e) => {
+      setDesiderataViewMode(e.target.value);
+    });
     $('mobileResidentSelect').addEventListener('change', (e) => {
       selectedMobileResidentId = e.target.value;
       $('qfResident').value = selectedMobileResidentId;
