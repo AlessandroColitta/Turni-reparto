@@ -211,11 +211,8 @@
     const reasons = [];
     let isBlocked = false;
 
-    // 1. Ruolo interno (mantenuto per l'algoritmo ma con dicitura neutra in UI)
-    if (role === 'senior' && !D.isSenior(resident)) {
-      isBlocked = true;
-      reasons.push('Altra fascia');
-    } else if (role === 'junior' && D.isSenior(resident)) {
+    // 1. Ruolo interno (IV/III/II possono coprire senior; II/I possono coprire junior)
+    if (!D.canFillRole(resident, role)) {
       isBlocked = true;
       reasons.push('Altra fascia');
     }
@@ -373,7 +370,7 @@
     let countM = 0;
     let countP = 0;
     for (const r of state.residents) {
-      if (D.getRole(r) !== role) continue;
+      if (!D.canFillRole(r, role)) continue;
       if (!getNightBlockReason(schedule, r.id, day, 'M')) {
         const desM = D.getDesiderataValue(state, r.id, day, 'M');
         if (!HARD_BLOCK_CODES.has(desM) && desM !== 'SP') countM++;
@@ -442,12 +439,15 @@
         // 1. Evita SP se esiste almeno un giorno non-SP
         if (desN === 'SP') score += 10000;
 
-        // 2. Evita di sovrapporre il monto/smonto di due persone dello stesso ruolo
-        //    (altrimenti sui 3 Grandi ne rimane 1 solo e scattano le 12h!)
+        // 2. Evita di sovrapporre il monto/smonto di due persone che condividono una fascia
         for (const usedD of usedNightDays) {
           const otherId = schedule[usedD].N;
           const other = D.getResidentById(state, otherId);
-          if (other && D.getRole(other) === role) {
+          const sharesRole =
+            other &&
+            ((D.canFillRole(r, 'senior') && D.canFillRole(other, 'senior')) ||
+              (D.canFillRole(r, 'junior') && D.canFillRole(other, 'junior')));
+          if (sharesRole) {
             const dist = Math.abs(usedD - d);
             if (dist === 1) score += 2500; // monto/smonto sovrapposto!
             else if (dist === 2) score += 400; // molto vicino
@@ -457,10 +457,15 @@
           }
         }
 
-        // 3. Simula l'impatto sulla copertura diurna di d e d+1 per il proprio ruolo
+        // 3. Simula l'impatto sulla copertura diurna di d e d+1 per le fasce che r può coprire
         schedule[d].N = r.id;
-        const availD = countAvailableRoleForDay(state, schedule, d, role);
-        const availNext = countAvailableRoleForDay(state, schedule, d + 1, role);
+        const rolesForR = ['senior', 'junior'].filter((rl) => D.canFillRole(r, rl));
+        let availD = 99;
+        let availNext = 99;
+        for (const rl of rolesForR) {
+          availD = Math.min(availD, countAvailableRoleForDay(state, schedule, d, rl));
+          availNext = Math.min(availNext, countAvailableRoleForDay(state, schedule, d + 1, rl));
+        }
         schedule[d].N = null;
 
         if (availD === 0) score += 5000;
@@ -526,11 +531,12 @@
     if (dayType === 'sunday') {
       score += st.sundays * 35;
     } else if (dayType === 'saturday') {
-      const pairKey = (shift === 'M' ? 'P_' : 'M_') + role;
       const otherShift = shift === 'M' ? 'P' : 'M';
+      const alreadyOnOtherShift = hasOtherDaytimeShift(schedule, resident.id, day, shift, slotKey);
+      const pairKey = (shift === 'M' ? 'P_' : 'M_') + role;
       const pairAssigned = schedule[day] ? schedule[day][pairKey] : null;
 
-      if (pairAssigned === resident.id) {
+      if (alreadyOnOtherShift) {
         // Forte incentivo a completare le 12h di sabato con la stessa persona
         score -= 4500;
       } else if (pairAssigned && pairAssigned !== resident.id) {
@@ -622,25 +628,28 @@
           if (HARD_BLOCK_CODES.has(des)) penalty += 500000;
         }
       }
-      // Controlla che di sabato M e P dello stesso ruolo siano accoppiati (12h)
+      // Controlla che di sabato gli stessi 2 specializzandi coprano sia M che P (12h)
       if (D.getDayType(state, d) === 'saturday') {
         const row = schedule[d];
-        if (row.M_senior && row.P_senior && row.M_senior !== row.P_senior) {
-          penalty += 18000;
-        }
-        if (row.M_junior && row.P_junior && row.M_junior !== row.P_junior) {
-          penalty += 18000;
+        const mSet = new Set([row.M_senior, row.M_junior].filter(Boolean));
+        const pSet = new Set([row.P_senior, row.P_junior].filter(Boolean));
+        if (mSet.size > 0 && pSet.size > 0) {
+          for (const id of mSet) {
+            if (!pSet.has(id)) penalty += 18000;
+          }
         }
       }
     }
 
-    // 2. Penalità per 12h (Lun-Ven), varianza turni per ruolo, e premia ravvicinamento
-    const byRole = { senior: [], junior: [] };
+    // 2. Penalità per 12h (Lun-Ven), equità globale tra tutti gli specializzandi e ravvicinamento
+    const allStats = [];
+    const seniorEligibleStats = [];
     for (const r of state.residents) {
       const st = stats[r.id];
       penalty += st.twelveHourDays * 20000;
       penalty -= st.adjacentPairs * 35; // premia giorni consecutivi
-      byRole[D.getRole(r)].push(st);
+      allStats.push(st);
+      if (D.canFillRole(r, 'senior')) seniorEligibleStats.push(st);
 
       // Penalizza strisce > 5 giorni
       let run = 0;
@@ -654,25 +663,25 @@
       }
     }
 
-    for (const role of ['senior', 'junior']) {
-      const list = byRole[role];
-      if (list.length <= 1) continue;
-      const avg = list.reduce((a, b) => a + b.daytimeTotal, 0) / list.length;
-      for (const st of list) {
-        const diff = st.daytimeTotal - avg;
+    if (allStats.length > 1) {
+      const avgAll = allStats.reduce((a, b) => a + b.daytimeTotal, 0) / allStats.length;
+      for (const st of allStats) {
+        const diff = st.daytimeTotal - avgAll;
         penalty += diff * diff * 55;
       }
-      const avgSat = list.reduce((a, b) => a + b.saturdays, 0) / list.length;
-      for (const st of list) {
+      const avgSat = allStats.reduce((a, b) => a + b.saturdays, 0) / allStats.length;
+      for (const st of allStats) {
         const diff = st.saturdays - avgSat;
         penalty += diff * diff * 70;
       }
-      if (role === 'senior') {
-        const avgSun = list.reduce((a, b) => a + b.sundays, 0) / list.length;
-        for (const st of list) {
-          const diff = st.sundays - avgSun;
-          penalty += diff * diff * 40;
-        }
+    }
+
+    if (seniorEligibleStats.length > 1) {
+      const avgSun =
+        seniorEligibleStats.reduce((a, b) => a + b.sundays, 0) / seniorEligibleStats.length;
+      for (const st of seniorEligibleStats) {
+        const diff = st.sundays - avgSun;
+        penalty += diff * diff * 40;
       }
     }
 
@@ -683,23 +692,21 @@
    * Riempie una lista di slot diurni aperti usando MRV (slot più vincolati prima).
    */
   function fillOpenDaytimeSlots(state, schedule, openSlots) {
-    const seniors = state.residents.filter((r) => D.isSenior(r));
-    const juniors = state.residents.filter((r) => !D.isSenior(r));
+    const seniors = state.residents.filter((r) => D.canFillRole(r, 'senior'));
+    const juniors = state.residents.filter((r) => D.canFillRole(r, 'junior'));
     const days = D.getDaysInMonth(state.year, state.month);
 
-    // Calcola media attesa per ruolo
-    let totalSeniorSlots = 0;
-    let totalJuniorSlots = 0;
+    // Calcola media globale attesa per specializzando
+    let totalDaytimeSlots = 0;
     for (let d = 1; d <= days; d++) {
       for (const s of D.getDaySlots(state, d)) {
-        if (!s.required) continue;
-        if (s.role === 'senior') totalSeniorSlots++;
-        if (s.role === 'junior') totalJuniorSlots++;
+        if (s.required) totalDaytimeSlots++;
       }
     }
+    const overallAvg = state.residents.length ? totalDaytimeSlots / state.residents.length : 0;
     const avgByRole = {
-      senior: seniors.length ? totalSeniorSlots / seniors.length : 0,
-      junior: juniors.length ? totalJuniorSlots / juniors.length : 0,
+      senior: overallAvg,
+      junior: overallAvg,
     };
 
     const remaining = [...openSlots];
@@ -768,8 +775,8 @@
   function localSearchOptimize(state, schedule, mutableSlots) {
     if (mutableSlots.length === 0) return;
 
-    const seniors = state.residents.filter((r) => D.isSenior(r));
-    const juniors = state.residents.filter((r) => !D.isSenior(r));
+    const seniors = state.residents.filter((r) => D.canFillRole(r, 'senior'));
+    const juniors = state.residents.filter((r) => D.canFillRole(r, 'junior'));
     let currentScore = evaluateGlobalSchedule(state, schedule);
 
     for (let pass = 0; pass < 3; pass++) {
@@ -814,13 +821,13 @@
 
         for (let j = i + 1; j < mutableSlots.length; j++) {
           const s2 = mutableSlots[j];
-          if (s2.role !== s1.role) continue;
           const id2 = schedule[s2.day][s2.key];
           if (!id2 || id2 === id1) continue;
 
           const r1 = D.getResidentById(state, id1);
           const r2 = D.getResidentById(state, id2);
           if (!r1 || !r2) continue;
+          if (!D.canFillRole(r2, s1.role) || !D.canFillRole(r1, s2.role)) continue;
 
           // Prova swap id1 <-> id2
           schedule[s1.day][s1.key] = null;
@@ -951,7 +958,7 @@
               canKeep = true;
             } else {
               // Se il vecchio assegnatario ora ha SP, verifica se esiste qualcuno libero (Tier 0)
-              const pool = state.residents.filter((r) => D.getRole(r) === s.role);
+              const pool = state.residents.filter((r) => D.canFillRole(r, s.role));
               const hasFree = pool.some(
                 (r) => evaluateCandidate(state, newSchedule, r, d, s.key, s.role).tier === 0
               );

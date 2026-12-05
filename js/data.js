@@ -69,6 +69,21 @@
     return resident && (resident.anno === 'IV' || resident.anno === 'III');
   }
 
+  /**
+   * Gli specializzandi del II anno possono coprire SIA slot senior SIA slot junior.
+   */
+  function canFillRole(resident, role) {
+    if (!resident) return false;
+    if (role === 'any') return true;
+    if (role === 'senior') {
+      return resident.anno === 'IV' || resident.anno === 'III' || resident.anno === 'II';
+    }
+    if (role === 'junior') {
+      return resident.anno === 'II' || resident.anno === 'I';
+    }
+    return false;
+  }
+
   function getRole(resident) {
     return isSenior(resident) ? 'senior' : 'junior';
   }
@@ -302,6 +317,7 @@
     YEAR_ORDER,
     DEFAULT_RESIDENTS,
     isSenior,
+    canFillRole,
     getRole,
     getDaysInMonth,
     getWeekday,
