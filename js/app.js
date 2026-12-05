@@ -380,7 +380,7 @@
           const td = document.createElement('td');
           if (idx === 2) td.classList.add('day-sep-right');
           if (dayType === 'holiday') td.classList.add('cell-holiday');
-          else if (dayType === 'sunday' && sh === 'P') td.classList.add('cell-sunday-na');
+          else if (dayType === 'holiday_morning' && sh === 'P') td.classList.add('cell-sunday-na');
 
           const wrap = document.createElement('div');
           wrap.className = 'des-cell-wrap';
@@ -647,7 +647,7 @@
       const isHol = D.isHoliday(state, d);
       const holMode = isHol ? D.getHolidayMode(state, d) : null;
       const tr = document.createElement('tr');
-      if (dayType === 'sunday') tr.className = 'row-sunday';
+      if (dayType === 'sunday' || dayType === 'holiday_morning') tr.className = 'row-sunday';
       else if (dayType === 'holiday') tr.className = 'row-holiday';
       else if (dayType === 'saturday') tr.className = 'row-saturday';
 
@@ -664,7 +664,7 @@
         modeSel.setAttribute('aria-label', `Modalità festivo ${d} ${D.MONTHS_IT[state.month]}`);
         [
           { value: 'off', label: 'Festivo (nessuno)' },
-          { value: 'sunday', label: 'Come domenica (1 M)' },
+          { value: 'sunday', label: 'Come domenica (solo M)' },
           { value: 'workday', label: 'Come lavorativo (M+P)' },
         ].forEach((optDef) => {
           const o = document.createElement('option');
@@ -721,7 +721,7 @@
       // MATTINA (8-14)
       const tdM = document.createElement('td');
       tdM.dataset.label = 'Mattina (8-14)';
-      if (dayType === 'sunday') {
+      if (dayType === 'sunday' || dayType === 'holiday_morning') {
         const wrap = document.createElement('div');
         wrap.className = 'shift-single';
         wrap.appendChild(
@@ -759,9 +759,21 @@
       // POMERIGGIO (14-20)
       const tdP = document.createElement('td');
       tdP.dataset.label = 'Pomeriggio (14-20)';
-      if (dayType === 'sunday') {
+      if (dayType === 'holiday_morning') {
         tdP.className = 'slot-na';
         tdP.textContent = '—';
+      } else if (dayType === 'sunday') {
+        const wrap = document.createElement('div');
+        wrap.className = 'shift-single';
+        wrap.appendChild(
+          createSlotControl(
+            d,
+            { key: 'P_senior', shift: 'P', role: 'senior', required: true },
+            validation,
+            changedSet
+          )
+        );
+        tdP.appendChild(wrap);
       } else {
         const wrap = document.createElement('div');
         wrap.className = 'shift-pair';
@@ -1132,8 +1144,10 @@
 
       if (dayType === 'holiday') {
         rows.push([wd, String(d), 'FESTIVO', 'FESTIVO', '']);
-      } else if (dayType === 'sunday') {
+      } else if (dayType === 'holiday_morning') {
         rows.push([wd, String(d), nameOf(s.M_senior), '', nameOf(s.N)]);
+      } else if (dayType === 'sunday') {
+        rows.push([wd, String(d), nameOf(s.M_senior), nameOf(s.P_senior), nameOf(s.N)]);
       } else {
         const mNames = [nameOf(s.M_senior), nameOf(s.M_junior)].filter(Boolean).join(' / ');
         const pNames = [nameOf(s.P_senior), nameOf(s.P_junior)].filter(Boolean).join(' / ');

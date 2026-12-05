@@ -125,6 +125,7 @@
         afternoons: 0,
         nights: 0,
         sundays: 0,
+        sundayDays: new Set(),
         saturdays: 0,
         saturdayDays: new Set(),
         total: 0,
@@ -162,11 +163,12 @@
         if (shift === 'M') {
           st.mornings++;
           st.daytimeTotal++;
-          if (dayType === 'sunday') st.sundays++;
+          if (dayType === 'sunday' || dayType === 'holiday_morning') st.sundayDays.add(d);
           if (dayType === 'saturday') st.saturdayDays.add(d);
         } else if (shift === 'P') {
           st.afternoons++;
           st.daytimeTotal++;
+          if (dayType === 'sunday') st.sundayDays.add(d);
           if (dayType === 'saturday') st.saturdayDays.add(d);
         } else if (shift === 'N') {
           st.nights++;
@@ -177,7 +179,7 @@
       }
 
       for (const [rId, shifts] of dayAssignments.entries()) {
-        if (shifts.has('M') && shifts.has('P') && dayType !== 'saturday') {
+        if (shifts.has('M') && shifts.has('P') && dayType !== 'saturday' && dayType !== 'sunday') {
           stats[rId].twelveHourDays++;
         }
       }
@@ -185,6 +187,7 @@
 
     for (const r of state.residents) {
       const st = stats[r.id];
+      st.sundays = st.sundayDays.size;
       st.saturdays = st.saturdayDays.size;
       let adj = 0;
       for (const d of st.workDays) {
@@ -264,15 +267,17 @@
       reasons.push('Già in questo turno');
     }
 
-    // 5. 12h consecutive diurne (Lun-Ven = da evitare; Sabato = desiderate 12h!)
+    // 5. 12h consecutive diurne (Lun-Ven = da evitare; Sabato e Domenica = desiderate 12h!)
     const dayType = D.getDayType(state, day);
     const is12h = hasOtherDaytimeShift(schedule, resident.id, day, shift, slotKey);
-    const isSaturdayPair = is12h && dayType === 'saturday';
-    const isUnwanted12h = is12h && dayType !== 'saturday';
+    const isSaturdayPair = is12h && (dayType === 'saturday' || dayType === 'sunday');
+    const isUnwanted12h = is12h && !isSaturdayPair;
     if (isUnwanted12h) {
       reasons.push('12h oggi');
-    } else if (isSaturdayPair) {
+    } else if (is12h && dayType === 'saturday') {
       reasons.push('sabato 12h');
+    } else if (is12h && dayType === 'sunday') {
+      reasons.push('domenica 12h');
     }
 
     if (isSP) {
@@ -365,7 +370,7 @@
     if (day < 1 || day > D.getDaysInMonth(state.year, state.month)) return 99;
     const dayType = D.getDayType(state, day);
     if (dayType === 'holiday') return 99;
-    if (dayType === 'sunday' && role === 'junior') return 99;
+    if ((dayType === 'sunday' || dayType === 'holiday_morning') && role === 'junior') return 99;
 
     let countM = 0;
     let countP = 0;
@@ -375,12 +380,12 @@
         const desM = D.getDesiderataValue(state, r.id, day, 'M');
         if (!HARD_BLOCK_CODES.has(desM) && desM !== 'SP') countM++;
       }
-      if (dayType !== 'sunday' && !getNightBlockReason(schedule, r.id, day, 'P')) {
+      if (dayType !== 'holiday_morning' && !getNightBlockReason(schedule, r.id, day, 'P')) {
         const desP = D.getDesiderataValue(state, r.id, day, 'P');
         if (!HARD_BLOCK_CODES.has(desP) && desP !== 'SP') countP++;
       }
     }
-    return dayType === 'sunday' ? countM : Math.min(countM, countP);
+    return dayType === 'holiday_morning' ? countM : Math.min(countM, countP);
   }
 
   /**
@@ -524,12 +529,44 @@
       score += diffFromAvg * diffFromAvg * 14;
     }
 
-    // 2. Equità delle domeniche e logica Sabato 12h (stesso specializzando M+P)
+    // 2. Logica Weekend (Sabato 12h, Domenica 12h, abbinamento Sab+Dom e riposo Ven o Lun)
     const dayType = D.getDayType(state, day);
     const shift = slotKey.startsWith('M') ? 'M' : 'P';
 
-    if (dayType === 'sunday') {
+    if (dayType === 'holiday_morning') {
       score += st.sundays * 35;
+    } else if (dayType === 'sunday') {
+      const otherShift = shift === 'M' ? 'P' : 'M';
+      const pairKey = shift === 'M' ? 'P_senior' : 'M_senior';
+      const pairAssigned = schedule[day] ? schedule[day][pairKey] : null;
+
+      if (pairAssigned === resident.id) {
+        // Stesso specializzando su tutte le 12h della domenica
+        score -= 4800;
+      } else if (pairAssigned && pairAssigned !== resident.id) {
+        score += 1500;
+        score += st.sundays * 50;
+      } else {
+        // Preferisci chi è disponibile per entrambe le metà della domenica
+        const otherDes = D.getDesiderataValue(state, resident.id, day, otherShift);
+        const otherBlocked =
+          HARD_BLOCK_CODES.has(otherDes) ||
+          Boolean(getNightBlockReason(schedule, resident.id, day, otherShift));
+        if (!otherBlocked && otherDes !== 'SP') score -= 1600;
+        score += st.sundays * 50;
+      }
+
+      // Abbinamento weekend: premia fortemente chi copre anche il sabato precedente!
+      if (day > 1 && D.getDayType(state, day - 1) === 'saturday') {
+        const satRow = schedule[day - 1];
+        if (satRow && (satRow.M_senior === resident.id || satRow.P_senior === resident.id)) {
+          score -= 2600;
+          // Se fa sia sabato che domenica, controlla se ha già occupato sia venerdì che lunedì
+          const worksFri = day - 2 >= 1 && worksOnDay(schedule, resident.id, day - 2);
+          const worksMon = day + 1 <= days && worksOnDay(schedule, resident.id, day + 1);
+          if (worksFri && worksMon) score += 1800;
+        }
+      }
     } else if (dayType === 'saturday') {
       const otherShift = shift === 'M' ? 'P' : 'M';
       const alreadyOnOtherShift = hasOtherDaytimeShift(schedule, resident.id, day, shift, slotKey);
@@ -554,6 +591,51 @@
           score -= 1800;
         }
         score += st.saturdays * 65;
+      }
+
+      // Se è uno slot senior di sabato e domani è domenica, premia chi può/sta coprendo anche la domenica!
+      if (role === 'senior' && day < days && D.getDayType(state, day + 1) === 'sunday') {
+        const sunRow = schedule[day + 1];
+        if (sunRow && (sunRow.M_senior === resident.id || sunRow.P_senior === resident.id)) {
+          score -= 2600;
+        } else {
+          const sunM = D.getDesiderataValue(state, resident.id, day + 1, 'M');
+          const sunP = D.getDesiderataValue(state, resident.id, day + 1, 'P');
+          const sunOk =
+            !HARD_BLOCK_CODES.has(sunM) &&
+            sunM !== 'SP' &&
+            !HARD_BLOCK_CODES.has(sunP) &&
+            sunP !== 'SP' &&
+            !getNightBlockReason(schedule, resident.id, day + 1, 'M') &&
+            !getNightBlockReason(schedule, resident.id, day + 1, 'P');
+          if (sunOk) score -= 900;
+        }
+      }
+    } else if (dayType === 'weekday') {
+      // Rispetta il riposo di venerdì o lunedì per chi fa l'intero weekend (Sab + Dom)
+      // Caso A: oggi è venerdì (d+1 sabato, d+2 domenica)
+      if (
+        day + 2 <= days &&
+        D.getDayType(state, day + 1) === 'saturday' &&
+        D.getDayType(state, day + 2) === 'sunday'
+      ) {
+        const doesWeekend =
+          worksOnDay(schedule, resident.id, day + 1) && worksOnDay(schedule, resident.id, day + 2);
+        const worksMon = day + 3 <= days && worksOnDay(schedule, resident.id, day + 3);
+        if (doesWeekend && worksMon) score += 4500;
+        else if (doesWeekend) score += 220;
+      }
+      // Caso B: oggi è lunedì (d-2 sabato, d-1 domenica)
+      if (
+        day - 2 >= 1 &&
+        D.getDayType(state, day - 2) === 'saturday' &&
+        D.getDayType(state, day - 1) === 'sunday'
+      ) {
+        const doesWeekend =
+          worksOnDay(schedule, resident.id, day - 2) && worksOnDay(schedule, resident.id, day - 1);
+        const worksFri = day - 3 >= 1 && worksOnDay(schedule, resident.id, day - 3);
+        if (doesWeekend && worksFri) score += 4500;
+        else if (doesWeekend) score += 220;
       }
     }
 
@@ -629,7 +711,8 @@
         }
       }
       // Controlla che di sabato gli stessi 2 specializzandi coprano sia M che P (12h)
-      if (D.getDayType(state, d) === 'saturday') {
+      const dt = D.getDayType(state, d);
+      if (dt === 'saturday') {
         const row = schedule[d];
         const mSet = new Set([row.M_senior, row.M_junior].filter(Boolean));
         const pSet = new Set([row.P_senior, row.P_junior].filter(Boolean));
@@ -637,6 +720,31 @@
           for (const id of mSet) {
             if (!pSet.has(id)) penalty += 18000;
           }
+        }
+        // Abbinamento weekend Sab+Dom (stesso senior) + riposo Ven o Lun
+        if (d < days && D.getDayType(state, d + 1) === 'sunday') {
+          const sunRow = schedule[d + 1];
+          const satSenior = row.M_senior;
+          const sunSenior = sunRow && sunRow.M_senior;
+          if (satSenior && sunSenior) {
+            if (satSenior === sunSenior) {
+              penalty -= 2400; // premia weekend completo
+              const worksFri = d > 1 && worksOnDay(schedule, satSenior, d - 1);
+              const worksMon = d + 2 <= days && worksOnDay(schedule, satSenior, d + 2);
+              if (worksFri && worksMon) {
+                // Se copre Sab+Dom deve avere almeno venerdì o lunedì di riposo (incluse notti)
+                penalty += 6500;
+              }
+            } else {
+              penalty += 1200;
+            }
+          }
+        }
+      } else if (dt === 'sunday') {
+        // Controlla che di domenica lo stesso specializzando copra tutte le 12h (M + P)
+        const row = schedule[d];
+        if (row.M_senior && row.P_senior && row.M_senior !== row.P_senior) {
+          penalty += 18000;
         }
       }
     }

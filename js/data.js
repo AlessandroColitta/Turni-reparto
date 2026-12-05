@@ -181,7 +181,7 @@
   function getDayType(state, day) {
     if (isHoliday(state, day)) {
       const mode = getHolidayMode(state, day);
-      if (mode === 'sunday') return 'sunday';
+      if (mode === 'sunday') return 'holiday_morning';
       if (mode === 'workday') return 'weekday';
       return 'holiday';
     }
@@ -200,9 +200,18 @@
     if (type === 'holiday') {
       return [];
     }
-    if (type === 'sunday') {
+    if (type === 'holiday_morning') {
+      // Festivo impostato "come domenica" (es. 6 gennaio): solo turno mattutino
       return [
         { key: 'M_senior', shift: 'M', role: 'senior', required: true },
+        { key: 'N', shift: 'N', role: 'any', required: false },
+      ];
+    }
+    if (type === 'sunday') {
+      // Domenica: 1 specializzando (>= II anno) su tutte le 12 ore (M + P)
+      return [
+        { key: 'M_senior', shift: 'M', role: 'senior', required: true },
+        { key: 'P_senior', shift: 'P', role: 'senior', required: true },
         { key: 'N', shift: 'N', role: 'any', required: false },
       ];
     }
@@ -214,7 +223,7 @@
         { key: 'P_junior', shift: 'P', role: 'junior', required: true },
       ];
     }
-    // weekday (Lun-Ven non festivi)
+    // weekday (Lun-Ven non festivi o festivo impostato come lavorativo)
     return [
       { key: 'M_senior', shift: 'M', role: 'senior', required: true },
       { key: 'M_junior', shift: 'M', role: 'junior', required: true },
@@ -226,8 +235,8 @@
 
   function isNightEligibleDay(state, day) {
     const type = getDayType(state, day);
-    // Domenica sera -> Venerdì sera, esclusi sabato e festivi
-    return type === 'sunday' || type === 'weekday';
+    // Domenica sera -> Venerdì sera, esclusi sabato e festivi "off"
+    return type === 'sunday' || type === 'weekday' || type === 'holiday_morning';
   }
 
   function sortResidents(residents) {
