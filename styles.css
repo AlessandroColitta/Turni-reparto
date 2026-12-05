@@ -1209,27 +1209,28 @@ td.cell-sunday-na {
   gap: 8px;
 }
 
-/* DESIDERATA VERTICAL LIST (VISTA SCHEDA SINGOLA / MOBILE) */
+/* DESIDERATA VERTICAL LIST (MODALITÀ MOBILE) */
 .des-cards-grid {
   display: block;
-  max-width: 640px;
+  max-width: 680px;
+  margin: 0 auto;
 }
 
 .des-mobile-list {
   background: var(--surface);
   border: 1px solid var(--border);
   border-radius: 12px;
-  overflow: hidden;
   box-shadow: var(--shadow);
 }
 
 .des-mobile-head {
   display: grid;
-  grid-template-columns: 74px repeat(3, 1fr);
+  grid-template-columns: 78px repeat(3, 1fr);
   gap: 6px;
-  padding: 8px 10px;
+  padding: 9px 10px;
   background: #f1f5f9;
   border-bottom: 1px solid var(--border);
+  border-radius: 12px 12px 0 0;
   font-size: 11px;
   font-weight: 700;
   color: var(--text-muted);
@@ -1242,7 +1243,7 @@ td.cell-sunday-na {
 
 .des-mobile-row {
   display: grid;
-  grid-template-columns: 74px repeat(3, 1fr);
+  grid-template-columns: 78px repeat(3, 1fr);
   gap: 6px;
   align-items: center;
   padding: 6px 10px;
@@ -1251,6 +1252,7 @@ td.cell-sunday-na {
 }
 .des-mobile-row:last-child {
   border-bottom: none;
+  border-radius: 0 0 12px 12px;
 }
 
 .des-mobile-row.is-sunday {
@@ -1371,13 +1373,9 @@ td.cell-sunday-na {
 
   .header-actions .btn {
     justify-content: center;
-    min-height: 42px;
-    padding: 8px 10px;
+    min-height: 40px;
+    padding: 7px 10px;
     font-size: 13px;
-  }
-
-  #btnPrint {
-    grid-column: 1 / -1;
   }
 
   .tabs-bar {
@@ -1417,9 +1415,12 @@ td.cell-sunday-na {
   .des-view-picker select,
   .des-resident-picker select {
     flex: 1;
-    max-width: 65%;
-    font-size: 16px;
-    min-height: 40px;
+    max-width: 60%;
+    font-size: 15px;
+    min-height: 38px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
   }
 
   .quick-fill-group {
@@ -1461,12 +1462,6 @@ td.cell-sunday-na {
   .des-mobile-select {
     min-height: 42px;
     font-size: 15px;
-  }
-
-  .des-mobile-head {
-    position: sticky;
-    top: 44px;
-    z-index: 10;
   }
 
   /* Tabella Turni su mobile -> Card verticali per giorno (zero scroll orizzontale!) */

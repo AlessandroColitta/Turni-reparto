@@ -4,12 +4,12 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Turni Corsia — Gestione Desiderata e Turni Specializzandi</title>
-  <link rel="stylesheet" href="styles.css" />
-  <script defer src="js/data.js"></script>
-  <script defer src="js/firebase-config.js"></script>
-  <script defer src="js/sync.js"></script>
-  <script defer src="js/scheduler.js"></script>
-  <script defer src="js/app.js"></script>
+  <link rel="stylesheet" href="styles.css?v=20261205b" />
+  <script defer src="js/data.js?v=20261205b"></script>
+  <script defer src="js/firebase-config.js?v=20261205b"></script>
+  <script defer src="js/sync.js?v=20261205b"></script>
+  <script defer src="js/scheduler.js?v=20261205b"></script>
+  <script defer src="js/app.js?v=20261205b"></script>
 </head>
 <body>
   <header class="app-header no-print">
@@ -31,13 +31,13 @@
 
     <div class="header-actions">
       <button id="btnGenerate" class="btn btn-primary" type="button" title="Genera i turni da zero rispettando desiderata e regole">
-        ✦ Crea turni
+        Crea turni
       </button>
       <button id="btnRegenerateMinimal" class="btn btn-accent" type="button" title="Rigenera modificando il minor numero possibile di turni esistenti">
-        ↻ Rigenera (modifiche minime)
+        Rigenera (minime)
       </button>
       <div class="divider-v" aria-hidden="true"></div>
-      <button id="btnCloudSync" class="btn btn-secondary btn-sync" type="button" title="Sincronizzazione live tra dispositivi (Firebase) o condivisione via link WhatsApp">
+      <button id="btnCloudSync" class="btn btn-secondary btn-sync" type="button" title="Sincronizzazione live tra dispositivi (Firebase) o condivisione via link">
         <span id="syncDot" class="sync-dot dot-local" aria-hidden="true"></span>
         <span id="syncLabel">Sync / Condividi</span>
       </button>
@@ -159,7 +159,7 @@
             </div>
             <div class="schedule-quick-actions">
               <button id="btnCopyTable" class="btn btn-secondary btn-sm" type="button" title="Copia la tabella negli appunti per incollarla in Google Sheets o Excel">
-                📋 Copia per Sheets
+                Copia per Sheets
               </button>
               <button id="btnClearSchedule" class="btn btn-ghost btn-sm btn-danger-text" type="button">
                 Svuota turni

@@ -176,13 +176,13 @@
       sel.value = sorted[0].id;
     }
 
-    // Popola anche il selettore della vista Scheda singola (mobile)
+    // Popola anche il selettore della vista Mobile
     const mobSel = $('mobileResidentSelect');
     mobSel.innerHTML = '';
     for (const r of sorted) {
       const opt = document.createElement('option');
       opt.value = r.id;
-      opt.textContent = `${r.cognome} ${r.nome} (${r.anno} Anno)`;
+      opt.textContent = `${r.cognome} ${r.nome}`;
       mobSel.appendChild(opt);
     }
     if (
@@ -225,7 +225,7 @@
     for (let d = 1; d <= days; d++) {
       const wd = D.getWeekday(state.year, state.month, d);
       const dayType = D.getDayType(state, d);
-      const isHol = D.isHoliday(state, d);
+      const isHol = typeof D.isHoliday === 'function' ? D.isHoliday(state, d) : (state.holidays || []).includes(d);
 
       const row = document.createElement('div');
       row.className = 'des-mobile-row';
@@ -236,7 +236,7 @@
       const dayCol = document.createElement('div');
       dayCol.className = 'des-mobile-day';
       dayCol.innerHTML = `<span class="des-mobile-num">${d}</span><span class="des-mobile-wd">${D.WEEKDAYS_SHORT_IT[wd]}${
-        isHol ? ' ★' : ''
+        isHol ? ' (F)' : ''
       }</span>`;
       row.appendChild(dayCol);
 
@@ -1219,7 +1219,7 @@
     if (lbl) {
       lbl.textContent =
         st.status === 'connected'
-          ? 'Live ☁'
+          ? 'Live'
           : st.status === 'connecting'
           ? 'Connessione...'
           : 'Sync / Condividi';
