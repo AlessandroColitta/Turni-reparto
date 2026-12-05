@@ -196,6 +196,7 @@
       year: Number(state.year),
       month: Number(state.month),
       holidays: Array.isArray(state.holidays) ? state.holidays.map(Number) : [],
+      holidayModes: state.holidayModes || {},
       residents: Array.isArray(state.residents)
         ? state.residents.map((r) => ({
             id: String(r.id),

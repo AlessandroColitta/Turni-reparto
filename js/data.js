@@ -104,11 +104,18 @@
   function createDefaultState() {
     const year = 2027;
     const month = 0; // Gennaio
+    const holidays = getDefaultHolidays(year, month);
+    const holidayModes = {};
+    holidays.forEach((d) => {
+      holidayModes[d] = 'off';
+    });
     return {
       version: 1,
       year,
       month,
-      holidays: getDefaultHolidays(year, month),
+      holidays,
+      // holidayModes[day] = 'off' (nessuno) | 'sunday' (come domenica) | 'workday' (come lavorativo)
+      holidayModes,
       residents: DEFAULT_RESIDENTS.map((r) => ({ ...r })),
       // desiderata[residentId][day] = { M: '', P: '', N: '' }
       desiderata: {},
@@ -135,10 +142,35 @@
     state.desiderata[residentId][day][shift] = value || '';
   }
 
+  function isHoliday(state, day) {
+    return (state.holidays || []).includes(day);
+  }
+
+  function getHolidayMode(state, day) {
+    if (!isHoliday(state, day)) return null;
+    const mode = state.holidayModes && state.holidayModes[day];
+    if (mode === 'sunday' || mode === 'workday' || mode === 'off') return mode;
+    return 'off';
+  }
+
+  function setHolidayMode(state, day, mode) {
+    if (!state.holidays) state.holidays = [];
+    if (!state.holidays.includes(day)) {
+      state.holidays.push(day);
+      state.holidays.sort((a, b) => a - b);
+    }
+    if (!state.holidayModes) state.holidayModes = {};
+    state.holidayModes[day] = mode;
+  }
+
   function getDayType(state, day) {
-    const isHoliday = (state.holidays || []).includes(day);
+    if (isHoliday(state, day)) {
+      const mode = getHolidayMode(state, day);
+      if (mode === 'sunday') return 'sunday';
+      if (mode === 'workday') return 'weekday';
+      return 'holiday';
+    }
     const wd = getWeekday(state.year, state.month, day);
-    if (isHoliday) return 'holiday';
     if (wd === 0) return 'sunday';
     if (wd === 6) return 'saturday';
     return 'weekday';
@@ -278,6 +310,9 @@
     createDefaultState,
     getDesiderataValue,
     setDesiderataValue,
+    isHoliday,
+    getHolidayMode,
+    setHolidayMode,
     getDayType,
     getDaySlots,
     isNightEligibleDay,

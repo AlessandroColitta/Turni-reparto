@@ -115,6 +115,10 @@
       state.month = newMonth;
       state.year = newYear;
       state.holidays = D.getDefaultHolidays(newYear, newMonth);
+      state.holidayModes = {};
+      state.holidays.forEach((hd) => {
+        state.holidayModes[hd] = 'off';
+      });
       state.schedule = D.createEmptySchedule(newYear, newMonth);
       state.lastChangedSlots = [];
       state.hasGenerated = false;
@@ -208,108 +212,60 @@
 
     const days = D.getDaysInMonth(state.year, state.month);
 
+    // Intestazione pulita fissa delle 3 colonne M / P / N
+    const listWrap = document.createElement('div');
+    listWrap.className = 'des-mobile-list';
+
+    const headerRow = document.createElement('div');
+    headerRow.className = 'des-mobile-head';
+    headerRow.innerHTML =
+      '<span>Giorno</span><span>M (8-14)</span><span>P (14-20)</span><span>N (20-8)</span>';
+    listWrap.appendChild(headerRow);
+
     for (let d = 1; d <= days; d++) {
       const wd = D.getWeekday(state.year, state.month, d);
       const dayType = D.getDayType(state, d);
+      const isHol = D.isHoliday(state, d);
 
-      const card = document.createElement('article');
-      card.className = 'des-day-card';
-      if (dayType === 'holiday') card.classList.add('is-holiday');
-      else if (dayType === 'sunday') card.classList.add('is-sunday');
-      else if (dayType === 'saturday') card.classList.add('is-saturday');
+      const row = document.createElement('div');
+      row.className = 'des-mobile-row';
+      if (dayType === 'holiday') row.classList.add('is-holiday');
+      else if (dayType === 'sunday') row.classList.add('is-sunday');
+      else if (dayType === 'saturday') row.classList.add('is-saturday');
 
-      // Header della card: Giorno + pulsante Festivo + selettore rapido "Tutto il giorno"
-      const head = document.createElement('div');
-      head.className = 'des-card-header';
+      const dayCol = document.createElement('div');
+      dayCol.className = 'des-mobile-day';
+      dayCol.innerHTML = `<span class="des-mobile-num">${d}</span><span class="des-mobile-wd">${D.WEEKDAYS_SHORT_IT[wd]}${
+        isHol ? ' ★' : ''
+      }</span>`;
+      row.appendChild(dayCol);
 
-      const dayBtn = document.createElement('button');
-      dayBtn.type = 'button';
-      dayBtn.className = 'des-card-day-btn';
-      dayBtn.title =
-        dayType === 'holiday'
-          ? 'Tocca per rimuovere lo stato Festivo'
-          : 'Tocca per segnare come Festivo';
-      dayBtn.innerHTML = `<span class="des-card-daynum">${d}</span> <span class="des-card-weekday">${D.WEEKDAYS_IT[wd]}</span>${
-        dayType === 'holiday' ? ' <span class="des-holiday-pill">★ Festivo</span>' : ''
-      }`;
-      dayBtn.addEventListener('click', () => toggleHoliday(d));
-      head.appendChild(dayBtn);
-
-      // Selettore rapido 1-tap per impostare tutto il giorno (M+P+N)
-      const valM = D.getDesiderataValue(state, r.id, d, 'M');
-      const valP = D.getDesiderataValue(state, r.id, d, 'P');
-      const valN = D.getDesiderataValue(state, r.id, d, 'N');
-      const allSame = valM === valP && valP === valN;
-
-      const allSel = document.createElement('select');
-      allSel.className = 'day-all-select';
-      allSel.setAttribute('aria-label', `Imposta tutto il giorno ${d} ${D.MONTHS_IT[state.month]}`);
-      allSel.dataset.val = allSame ? valM : '';
-
-      const allPlaceholder = document.createElement('option');
-      allPlaceholder.value = '__MIXED__';
-      allPlaceholder.textContent = 'Tutto il giorno ▾';
-      allSel.appendChild(allPlaceholder);
-
-      for (const optDef of D.DESIDERATA_OPTIONS) {
-        const o = document.createElement('option');
-        o.value = optDef.value;
-        o.textContent = optDef.value ? `Tutto: ${optDef.label}` : 'Tutto: Disponibile';
-        allSel.appendChild(o);
-      }
-      allSel.value = allSame && valM ? valM : '__MIXED__';
-
-      allSel.addEventListener('change', () => {
-        if (allSel.value === '__MIXED__') return;
-        const v = allSel.value;
-        D.setDesiderataValue(state, r.id, d, 'M', v);
-        D.setDesiderataValue(state, r.id, d, 'P', v);
-        D.setDesiderataValue(state, r.id, d, 'N', v);
-        persist({ residentId: r.id });
-        renderDesiderataCards();
-        updateBadgesAndButtons();
-      });
-
-      head.appendChild(allSel);
-      card.appendChild(head);
-
-      // Corpo della card: 3 selettori grandi M / P / N
       if (dayType === 'holiday') {
-        const holNote = document.createElement('div');
-        holNote.className = 'des-card-holiday-note';
-        holNote.textContent = 'Festivo — nessuna copertura di corsia';
-        card.appendChild(holNote);
+        const holSpan = document.createElement('div');
+        holSpan.className = 'des-mobile-holiday-txt';
+        holSpan.textContent = 'Festivo — nessun turno';
+        row.appendChild(holSpan);
       } else {
-        const shiftsRow = document.createElement('div');
-        shiftsRow.className = 'des-card-shifts';
-
-        const shiftDefs = [
-          { key: 'M', label: 'Mattina', sub: '8-14', val: valM },
-          { key: 'P', label: 'Pomeriggio', sub: '14-20', val: valP },
-          { key: 'N', label: 'Notte', sub: '20-8', val: valN },
+        const shifts = [
+          { key: 'M', label: 'Mattina' },
+          { key: 'P', label: 'Pomeriggio' },
+          { key: 'N', label: 'Notte' },
         ];
 
-        for (const sh of shiftDefs) {
-          const item = document.createElement('label');
-          item.className = 'des-card-shift-item';
-
-          const lbl = document.createElement('span');
-          lbl.className = 'des-card-shift-label';
-          lbl.textContent = `${sh.label} (${sh.sub})`;
-          item.appendChild(lbl);
-
+        for (const sh of shifts) {
+          const val = D.getDesiderataValue(state, r.id, d, sh.key);
           const sel = document.createElement('select');
-          sel.className = 'des-card-select';
-          sel.dataset.val = sh.val;
+          sel.className = 'des-mobile-select';
+          sel.dataset.val = val;
           sel.setAttribute('aria-label', `${r.cognome} ${d} ${D.MONTHS_IT[state.month]} ${sh.label}`);
 
           for (const optDef of D.DESIDERATA_OPTIONS) {
             const opt = document.createElement('option');
             opt.value = optDef.value;
-            opt.textContent = optDef.value ? optDef.label : 'Disponibile';
+            opt.textContent = optDef.value ? optDef.label : '—';
             sel.appendChild(opt);
           }
-          sel.value = sh.val;
+          sel.value = val;
 
           sel.addEventListener('change', () => {
             const v = sel.value;
@@ -317,24 +273,16 @@
             D.setDesiderataValue(state, r.id, d, sh.key, v);
             persist({ residentId: r.id });
             updateBadgesAndButtons();
-            // Aggiorna stato del selettore "Tutto il giorno" nella stessa card
-            const nM = D.getDesiderataValue(state, r.id, d, 'M');
-            const nP = D.getDesiderataValue(state, r.id, d, 'P');
-            const nN = D.getDesiderataValue(state, r.id, d, 'N');
-            const same = nM === nP && nP === nN;
-            allSel.value = same && nM ? nM : '__MIXED__';
-            allSel.dataset.val = same ? nM : '';
           });
 
-          item.appendChild(sel);
-          shiftsRow.appendChild(item);
+          row.appendChild(sel);
         }
-
-        card.appendChild(shiftsRow);
       }
 
-      container.appendChild(card);
+      listWrap.appendChild(row);
     }
+
+    container.appendChild(listWrap);
   }
 
   function renderDesiderataTable() {
@@ -696,6 +644,8 @@
     for (let d = 1; d <= days; d++) {
       const wd = D.getWeekday(state.year, state.month, d);
       const dayType = D.getDayType(state, d);
+      const isHol = D.isHoliday(state, d);
+      const holMode = isHol ? D.getHolidayMode(state, d) : null;
       const tr = document.createElement('tr');
       if (dayType === 'sunday') tr.className = 'row-sunday';
       else if (dayType === 'holiday') tr.className = 'row-holiday';
@@ -703,7 +653,54 @@
 
       const tdWd = document.createElement('td');
       tdWd.className = 'day-cell-weekday';
-      tdWd.textContent = D.WEEKDAYS_IT[wd];
+      const wdSpan = document.createElement('span');
+      wdSpan.textContent = D.WEEKDAYS_IT[wd];
+      tdWd.appendChild(wdSpan);
+
+      // Selettore modalità per i giorni festivi (es. 1 e 6 gennaio)
+      if (isHol) {
+        const modeSel = document.createElement('select');
+        modeSel.className = 'holiday-mode-select no-print';
+        modeSel.setAttribute('aria-label', `Modalità festivo ${d} ${D.MONTHS_IT[state.month]}`);
+        [
+          { value: 'off', label: 'Festivo (nessuno)' },
+          { value: 'sunday', label: 'Come domenica (1 M)' },
+          { value: 'workday', label: 'Come lavorativo (M+P)' },
+        ].forEach((optDef) => {
+          const o = document.createElement('option');
+          o.value = optDef.value;
+          o.textContent = optDef.label;
+          modeSel.appendChild(o);
+        });
+        modeSel.value = holMode;
+        modeSel.addEventListener('change', () => {
+          const newMode = modeSel.value;
+          D.setHolidayMode(state, d, newMode);
+          // Pulisce eventuali slot non più validi in base alla nuova modalità
+          if (newMode === 'off') {
+            state.schedule[d] = {
+              M_senior: null,
+              M_junior: null,
+              P_senior: null,
+              P_junior: null,
+              N: null,
+            };
+          } else if (newMode === 'sunday') {
+            state.schedule[d].M_junior = null;
+            state.schedule[d].P_senior = null;
+            state.schedule[d].P_junior = null;
+          }
+          persist();
+          renderAll();
+          const labelMap = {
+            off: 'Festivo (nessuno specializzando)',
+            sunday: 'Come domenica (1 specializzando al mattino)',
+            workday: 'Come giorno lavorativo (M+P con 2 specializzandi)',
+          };
+          showToast(`${d} ${D.MONTHS_IT[state.month]}: ${labelMap[newMode]}.`);
+        });
+        tdWd.appendChild(modeSel);
+      }
       tr.appendChild(tdWd);
 
       const tdNum = document.createElement('td');
@@ -832,7 +829,7 @@
       });
 
       const tdName = document.createElement('td');
-      tdName.innerHTML = `${escapeHtml(r.cognome)} <span class="year-pill ${D.isSenior(r) ? 'senior' : ''}">${r.anno}</span>`;
+      tdName.innerHTML = `${escapeHtml(r.cognome)} <span class="year-pill">${r.anno}</span>`;
       tr.appendChild(tdName);
 
       const vals = [

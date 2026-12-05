@@ -211,13 +211,13 @@
     const reasons = [];
     let isBlocked = false;
 
-    // 1. Ruolo (Grande/Piccolo)
+    // 1. Ruolo interno (mantenuto per l'algoritmo ma con dicitura neutra in UI)
     if (role === 'senior' && !D.isSenior(resident)) {
       isBlocked = true;
-      reasons.push(`Anno ${resident.anno} (serve III/IV)`);
+      reasons.push('Altra fascia');
     } else if (role === 'junior' && D.isSenior(resident)) {
       isBlocked = true;
-      reasons.push(`Anno ${resident.anno} (serve I/II)`);
+      reasons.push('Altra fascia');
     }
 
     // 2. Desiderata

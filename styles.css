@@ -612,6 +612,21 @@ td.cell-sunday-na {
   background: #f8fafc;
 }
 
+.holiday-mode-select {
+  display: block;
+  margin-top: 4px;
+  font: inherit;
+  font-size: 11px;
+  font-weight: 600;
+  padding: 2px 5px;
+  border-radius: 5px;
+  border: 1px solid #94a3b8;
+  background: #ffffff;
+  color: var(--text);
+  cursor: pointer;
+  max-width: 145px;
+}
+
 .day-cell-weekday {
   text-transform: capitalize;
   font-weight: 600;
@@ -1218,162 +1233,122 @@ td.cell-sunday-na {
   gap: 8px;
 }
 
-/* DESIDERATA CARDS (VISTA SCHEDA SINGOLA / MOBILE) */
+/* DESIDERATA VERTICAL LIST (VISTA SCHEDA SINGOLA / MOBILE) */
 .des-cards-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(310px, 1fr));
-  gap: 10px;
+  display: block;
+  max-width: 640px;
 }
 
-.des-day-card {
+.des-mobile-list {
   background: var(--surface);
   border: 1px solid var(--border);
-  border-radius: 10px;
+  border-radius: 12px;
   overflow: hidden;
   box-shadow: var(--shadow);
 }
 
-.des-day-card.is-sunday {
-  border-color: var(--sunday-border);
-}
-.des-day-card.is-sunday .des-card-header {
-  background: var(--sunday-bg);
-}
-
-.des-day-card.is-holiday {
-  border-color: #cbd5e1;
-  background: #f8fafc;
-}
-.des-day-card.is-holiday .des-card-header {
-  background: #e2e8f0;
-}
-
-.des-day-card.is-saturday .des-card-header {
-  background: #f1f5f9;
-}
-
-.des-card-header {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  padding: 8px 12px;
-  background: var(--surface-alt);
-  border-bottom: 1px solid var(--border);
-}
-
-.des-card-day-btn {
-  border: none;
-  background: transparent;
-  padding: 2px 0;
-  font: inherit;
-  cursor: pointer;
-  display: inline-flex;
-  align-items: center;
-  gap: 7px;
-  color: var(--text);
-  text-align: left;
-}
-
-.des-card-daynum {
-  width: 28px;
-  height: 28px;
-  border-radius: 8px;
-  background: rgba(15, 23, 42, 0.08);
+.des-mobile-head {
   display: grid;
-  place-items: center;
-  font-weight: 800;
-  font-size: 13px;
-}
-
-.des-card-weekday {
-  font-weight: 700;
-  font-size: 14px;
-  text-transform: capitalize;
-}
-
-.des-holiday-pill {
+  grid-template-columns: 74px repeat(3, 1fr);
+  gap: 6px;
+  padding: 8px 10px;
+  background: #f1f5f9;
+  border-bottom: 1px solid var(--border);
   font-size: 11px;
   font-weight: 700;
-  padding: 2px 7px;
-  border-radius: 999px;
-  background: #fee2e2;
-  color: #991b1b;
-}
-
-.day-all-select {
-  font: inherit;
-  font-size: 12px;
-  font-weight: 600;
-  padding: 5px 8px;
-  border-radius: 7px;
-  border: 1px solid var(--border-strong);
-  background: var(--surface);
-  color: var(--text);
-  cursor: pointer;
-  max-width: 148px;
-}
-
-.day-all-select[data-val="AMBU"] { background: var(--ambu-bg); color: var(--ambu-fg); border-color: #93c5fd; }
-.day-all-select[data-val="FERIE"] { background: var(--ferie-bg); color: var(--ferie-fg); border-color: #fcd34d; }
-.day-all-select[data-val="X"] { background: var(--x-bg); color: var(--x-fg); border-color: #fca5a5; }
-.day-all-select[data-val="SP"] { background: var(--sp-bg); color: var(--sp-fg); border-color: #c4b5fd; }
-
-.des-card-holiday-note {
-  padding: 12px;
-  font-size: 12.5px;
-  font-style: italic;
   color: var(--text-muted);
   text-align: center;
 }
-
-.des-card-shifts {
-  display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: 8px;
-  padding: 10px 12px;
+.des-mobile-head span:first-child {
+  text-align: left;
+  padding-left: 2px;
 }
 
-.des-card-shift-item {
+.des-mobile-row {
+  display: grid;
+  grid-template-columns: 74px repeat(3, 1fr);
+  gap: 6px;
+  align-items: center;
+  padding: 6px 10px;
+  border-bottom: 1px solid #edf2f7;
+  background: var(--surface);
+}
+.des-mobile-row:last-child {
+  border-bottom: none;
+}
+
+.des-mobile-row.is-sunday {
+  background: #fff5f5;
+}
+.des-mobile-row.is-holiday {
+  background: #f8fafc;
+}
+.des-mobile-row.is-saturday {
+  background: #fafbfc;
+}
+
+.des-mobile-day {
   display: flex;
-  flex-direction: column;
-  gap: 4px;
+  align-items: baseline;
+  gap: 5px;
   min-width: 0;
 }
 
-.des-card-shift-label {
-  font-size: 11px;
-  font-weight: 600;
-  color: var(--text-muted);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
+.des-mobile-num {
+  font-weight: 800;
+  font-size: 14px;
+  color: var(--text);
+  min-width: 20px;
 }
 
-.des-card-select {
+.des-mobile-wd {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text-muted);
+}
+
+.des-mobile-row.is-sunday .des-mobile-num,
+.des-mobile-row.is-sunday .des-mobile-wd {
+  color: #9f1239;
+}
+
+.des-mobile-holiday-txt {
+  grid-column: 2 / -1;
+  font-size: 12px;
+  font-style: italic;
+  color: var(--text-muted);
+  text-align: center;
+  padding: 8px 4px;
+}
+
+.des-mobile-select {
   width: 100%;
-  min-height: 40px;
+  min-height: 38px;
   font: inherit;
   font-size: 13px;
   font-weight: 700;
-  padding: 6px 8px;
+  padding: 4px 2px;
   border-radius: 8px;
-  border: 1.5px solid var(--border);
-  background: var(--surface-alt);
-  color: var(--text-muted);
-  cursor: pointer;
+  border: 1px solid #e2e8f0;
+  background: #ffffff;
+  color: #94a3b8;
   text-align: center;
+  text-align-last: center;
+  cursor: pointer;
+  appearance: none;
+  -webkit-appearance: none;
 }
 
-.des-card-select:focus {
+.des-mobile-select:focus {
   outline: 2px solid var(--primary);
   outline-offset: 1px;
 }
 
-.des-card-select[data-val="AMBU"] { background: var(--ambu-bg); color: var(--ambu-fg); border-color: #60a5fa; }
-.des-card-select[data-val="FERIE"] { background: var(--ferie-bg); color: var(--ferie-fg); border-color: #f59e0b; }
-.des-card-select[data-val="X"] { background: var(--x-bg); color: var(--x-fg); border-color: #f87171; }
-.des-card-select[data-val="SP"] { background: var(--sp-bg); color: var(--sp-fg); border-color: #a78bfa; }
+/* Tinte pastello sobrie e leggibili solo quando compilate */
+.des-mobile-select[data-val="AMBU"] { background: #eff6ff; color: #1d4ed8; border-color: #bfdbfe; }
+.des-mobile-select[data-val="FERIE"] { background: #fffbeb; color: #b45309; border-color: #fde68a; }
+.des-mobile-select[data-val="X"] { background: #fef2f2; color: #b91c1c; border-color: #fecaca; }
+.des-mobile-select[data-val="SP"] { background: #f5f3ff; color: #6d28d9; border-color: #ddd6fe; }
 
 /* =========================================================================
    MOBILE RESPONSIVE (<= 768px)
@@ -1511,19 +1486,18 @@ td.cell-sunday-na {
   }
 
   .des-cards-grid {
-    grid-template-columns: 1fr;
-    gap: 10px;
+    max-width: 100%;
   }
 
-  .des-card-select {
-    min-height: 44px;
+  .des-mobile-select {
+    min-height: 42px;
     font-size: 15px;
-    padding: 6px 4px;
   }
 
-  .day-all-select {
-    min-height: 36px;
-    font-size: 13px;
+  .des-mobile-head {
+    position: sticky;
+    top: 44px;
+    z-index: 10;
   }
 
   /* Tabella Turni su mobile -> Card verticali per giorno (zero scroll orizzontale!) */

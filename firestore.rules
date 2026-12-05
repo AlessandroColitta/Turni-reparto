@@ -24,6 +24,7 @@ service cloud.firestore {
     //   - version: int (optional, >= 1) - Schema version number
     //   - hasGenerated: bool (optional) - Whether a schedule has been generated
     //   - lastChangedSlots: list (optional, size <= 200) - Recently modified slot keys
+    //   - holidayModes: map (optional, size <= 31) - Per-holiday mode overrides ('off' | 'sunday' | 'workday')
     //
     // Access Model:
     //   - Authentication: Firebase Anonymous Auth (request.auth != null)
@@ -41,23 +42,6 @@ service cloud.firestore {
     // Check if the request is authenticated (includes Firebase Anonymous Auth)
     function isAuthenticated() {
       return request.auth != null;
-    }
-
-    // Check if the authenticated user owns a user-scoped resource
-    function isOwner(userId) {
-      return isAuthenticated() && request.auth.uid == userId;
-    }
-
-    // Verify UID hasn't been tampered with on create (for user-owned docs)
-    function uidUnchanged() {
-      return !('uid' in request.resource.data) ||
-        request.resource.data.uid == request.auth.uid;
-    }
-
-    // Ensure UID is not modified on update (for user-owned docs)
-    function uidNotModified() {
-      return !('uid' in request.resource.data) ||
-        request.resource.data.uid == resource.data.uid;
     }
 
     // Validate that all required fields exist in the resulting document
@@ -101,7 +85,8 @@ service cloud.firestore {
                'updatedAt',
                'updatedBy',
                'hasGenerated',
-               'lastChangedSlots'
+               'lastChangedSlots',
+               'holidayModes'
              ]) &&
              hasRequiredFields([
                'year',
@@ -130,7 +115,8 @@ service cloud.firestore {
              data.updatedBy.size() <= 64 &&
              (!('version' in data) || (data.version is int && data.version >= 1)) &&
              (!('hasGenerated' in data) || data.hasGenerated is bool) &&
-             (!('lastChangedSlots' in data) || isValidList(data.lastChangedSlots, 200));
+             (!('lastChangedSlots' in data) || isValidList(data.lastChangedSlots, 200)) &&
+             (!('holidayModes' in data) || isValidMap(data.holidayModes, 31));
     }
 
     // ===============================================================
