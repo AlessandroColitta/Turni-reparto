@@ -1,0 +1,162 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // ===============================================================
+    // Assumed Data Model
+    // ===============================================================
+    //
+    // This security rules file assumes the following data structures:
+    //
+    // Collection: turni_rooms
+    // Document ID: {roomId} — 3 to 64 characters matching ^[a-zA-Z0-9_-]{3,64}$
+    //              (acts as a shared ward capability token; listing is disabled)
+    // Fields:
+    //   - year: int (required, 2024..2035) - Schedule year
+    //   - month: int (required, 0..11) - 0-based schedule month
+    //   - holidays: list (required, size <= 31) - Day numbers marked as holidays
+    //   - residents: list (required, size <= 50) - Ward resident records
+    //   - desiderata: map (required, size <= 50) - Resident availability/preferences map
+    //   - schedule: map (required, size <= 31) - Day-keyed shift assignments
+    //   - updatedAt: int (required, >= 0) - Client update timestamp in milliseconds
+    //   - updatedBy: string (required, 1..64 chars) - Ephemeral client identifier
+    //   - version: int (optional, >= 1) - Schema version number
+    //   - hasGenerated: bool (optional) - Whether a schedule has been generated
+    //   - lastChangedSlots: list (optional, size <= 200) - Recently modified slot keys
+    //
+    // Access Model:
+    //   - Authentication: Firebase Anonymous Auth (request.auth != null)
+    //   - Shared ward room: any authenticated user who knows {roomId} can get,
+    //     create, and update that room document subject to strict schema validation.
+    //   - Collection listing (list) and document deletion (delete) are denied.
+    //   - All other collections and subcollections are denied by default.
+    //
+    // ===============================================================
+
+    // ===============================================================
+    // Helper Functions
+    // ===============================================================
+
+    // Check if the request is authenticated (includes Firebase Anonymous Auth)
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+
+    // Check if the authenticated user owns a user-scoped resource
+    function isOwner(userId) {
+      return isAuthenticated() && request.auth.uid == userId;
+    }
+
+    // Verify UID hasn't been tampered with on create (for user-owned docs)
+    function uidUnchanged() {
+      return !('uid' in request.resource.data) ||
+        request.resource.data.uid == request.auth.uid;
+    }
+
+    // Ensure UID is not modified on update (for user-owned docs)
+    function uidNotModified() {
+      return !('uid' in request.resource.data) ||
+        request.resource.data.uid == resource.data.uid;
+    }
+
+    // Validate that all required fields exist in the resulting document
+    function hasRequiredFields(fields) {
+      return request.resource.data.keys().hasAll(fields);
+    }
+
+    // Validate that the resulting document contains only allowed fields
+    function hasOnlyAllowedFields(fields) {
+      return request.resource.data.keys().hasOnly(fields);
+    }
+
+    // Validate that a list field is a list within the maximum size bound
+    function isValidList(listVal, maxSize) {
+      return listVal is list && listVal.size() <= maxSize;
+    }
+
+    // Validate that a map field is a map within the maximum key count bound
+    function isValidMap(mapVal, maxSize) {
+      return mapVal is map && mapVal.size() <= maxSize;
+    }
+
+    // Validate roomId format: 3-64 alphanumeric, hyphen, or underscore characters
+    function isValidRoomId(roomId) {
+      return roomId is string && roomId.matches('^[a-zA-Z0-9_-]{3,64}$');
+    }
+
+    // ===============================================================
+    // Domain Validators (MUST be called on both create and update)
+    // ===============================================================
+
+    function isValidTurniRoom(data) {
+      return hasOnlyAllowedFields([
+               'version',
+               'year',
+               'month',
+               'holidays',
+               'residents',
+               'desiderata',
+               'schedule',
+               'updatedAt',
+               'updatedBy',
+               'hasGenerated',
+               'lastChangedSlots'
+             ]) &&
+             hasRequiredFields([
+               'year',
+               'month',
+               'holidays',
+               'residents',
+               'desiderata',
+               'schedule',
+               'updatedAt',
+               'updatedBy'
+             ]) &&
+             data.year is int &&
+             data.year >= 2024 &&
+             data.year <= 2035 &&
+             data.month is int &&
+             data.month >= 0 &&
+             data.month <= 11 &&
+             isValidList(data.holidays, 31) &&
+             isValidList(data.residents, 50) &&
+             isValidMap(data.desiderata, 50) &&
+             isValidMap(data.schedule, 31) &&
+             data.updatedAt is int &&
+             data.updatedAt >= 0 &&
+             data.updatedBy is string &&
+             data.updatedBy.size() > 0 &&
+             data.updatedBy.size() <= 64 &&
+             (!('version' in data) || (data.version is int && data.version >= 1)) &&
+             (!('hasGenerated' in data) || data.hasGenerated is bool) &&
+             (!('lastChangedSlots' in data) || isValidList(data.lastChangedSlots, 200));
+    }
+
+    // ===============================================================
+    // Collection Rules
+    // ===============================================================
+
+    match /turni_rooms/{roomId} {
+      // Allow direct document reads only by known roomId; deny listing to prevent enumeration
+      allow get: if isAuthenticated() && isValidRoomId(roomId);
+      allow list: if false;
+
+      // Allow authenticated ward members to create and update with strict schema validation
+      allow create: if isAuthenticated() &&
+                       isValidRoomId(roomId) &&
+                       isValidTurniRoom(request.resource.data);
+      allow update: if isAuthenticated() &&
+                       isValidRoomId(roomId) &&
+                       isValidTurniRoom(request.resource.data);
+
+      // Disallow client-side deletion to prevent accidental data wipe
+      allow delete: if false;
+    }
+
+    // Default deny for all other collections and subcollections
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

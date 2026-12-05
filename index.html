@@ -1,0 +1,367 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Turni Corsia — Gestione Desiderata e Turni Specializzandi</title>
+  <link rel="stylesheet" href="styles.css" />
+  <script defer src="js/data.js"></script>
+  <script defer src="js/firebase-config.js"></script>
+  <script defer src="js/sync.js"></script>
+  <script defer src="js/scheduler.js"></script>
+  <script defer src="js/app.js"></script>
+</head>
+<body>
+  <header class="app-header no-print">
+    <div class="header-left">
+      <div class="brand">
+        <span class="brand-icon-wrap">
+          <img class="brand-icon-img" src="assets/brain-overworked.jpg" alt="Cervello oberato di lavoro" width="46" height="46" />
+        </span>
+        <div>
+          <h1>Turni Corsia</h1>
+          <p class="subtitle">Desiderata &amp; Pianificazione Automatica Specializzandi</p>
+        </div>
+      </div>
+
+      <div class="month-picker" aria-label="Selezione mese e anno">
+        <select id="monthSelect" aria-label="Mese"></select>
+        <input id="yearInput" type="number" min="2024" max="2035" aria-label="Anno" />
+      </div>
+    </div>
+
+    <div class="header-actions">
+      <button id="btnGenerate" class="btn btn-primary" type="button" title="Genera i turni da zero rispettando desiderata e regole">
+        ✦ Crea turni
+      </button>
+      <button id="btnRegenerateMinimal" class="btn btn-accent" type="button" title="Rigenera modificando il minor numero possibile di turni esistenti">
+        ↻ Rigenera (modifiche minime)
+      </button>
+      <div class="divider-v" aria-hidden="true"></div>
+      <button id="btnCloudSync" class="btn btn-secondary btn-sync" type="button" title="Sincronizzazione live tra dispositivi (Firebase) o condivisione via link WhatsApp">
+        <span id="syncDot" class="sync-dot dot-local" aria-hidden="true"></span>
+        <span id="syncLabel">Sync / Condividi</span>
+      </button>
+      <button id="btnResidents" class="btn btn-secondary" type="button">Specializzandi</button>
+      <button id="btnExportImport" class="btn btn-secondary" type="button">Esporta / Importa</button>
+      <button id="btnPrint" class="btn btn-secondary" type="button">Stampa / PDF</button>
+    </div>
+  </header>
+
+  <nav class="tabs-bar no-print" role="tablist" aria-label="Sezioni principali">
+    <button id="tabDesiderata" class="tab-btn active" role="tab" aria-selected="true" aria-controls="panelDesiderata" type="button">
+      1. Desiderata
+      <span id="badgeDesiderata" class="tab-badge">0 voci</span>
+    </button>
+    <button id="tabSchedule" class="tab-btn" role="tab" aria-selected="false" aria-controls="panelSchedule" type="button">
+      2. Turni di Reparto
+      <span id="badgeSchedule" class="tab-badge">Non generati</span>
+    </button>
+  </nav>
+
+  <main class="app-main">
+    <!-- TAB 1: DESIDERATA -->
+    <section id="panelDesiderata" class="tab-panel active" role="tabpanel" aria-labelledby="tabDesiderata">
+      <div class="des-view-bar no-print">
+        <div class="des-resident-picker" id="mobileResidentPickerWrap">
+          <label for="mobileResidentSelect" class="toolbar-label">Specializzando:</label>
+          <select id="mobileResidentSelect" aria-label="Seleziona specializzando da compilare"></select>
+        </div>
+
+        <div class="des-view-toggle" role="group" aria-label="Modalità di visualizzazione desiderata">
+          <button id="btnViewCards" class="view-toggle-btn" type="button">📱 Scheda singola</button>
+          <button id="btnViewGrid" class="view-toggle-btn" type="button">📊 Griglia completa</button>
+        </div>
+      </div>
+
+      <details id="quickFillDetails" class="toolbar-details no-print" open>
+        <summary class="toolbar-summary">
+          <span>⚡ Compilazione rapida per intervallo di giorni</span>
+          <span class="summary-chevron" aria-hidden="true">▾</span>
+        </summary>
+        <div class="toolbar">
+          <div class="quick-fill-group">
+            <select id="qfResident" aria-label="Specializzando"></select>
+            <div class="qf-range-row">
+              <label class="inline-field">
+                Dal
+                <input id="qfFrom" type="number" min="1" max="31" value="1" />
+              </label>
+              <label class="inline-field">
+                Al
+                <input id="qfTo" type="number" min="1" max="31" value="1" />
+              </label>
+            </div>
+            <select id="qfShift" aria-label="Fascia">
+              <option value="ALL">Tutto il giorno (M+P+N)</option>
+              <option value="MP">Diurno (M+P)</option>
+              <option value="M">Solo Mattina (M)</option>
+              <option value="P">Solo Pomeriggio (P)</option>
+              <option value="N">Solo Notte (N)</option>
+            </select>
+            <select id="qfValue" aria-label="Valore">
+              <option value="FERIE">FERIE</option>
+              <option value="X">X (Indisponibile)</option>
+              <option value="AMBU">AMBU</option>
+              <option value="SP">SP (Emergenza)</option>
+              <option value="">Disponibile (svuota)</option>
+            </select>
+            <button id="btnQuickFill" class="btn btn-primary btn-sm" type="button">Applica</button>
+          </div>
+
+          <div class="toolbar-right">
+            <button id="btnLoadDemo" class="btn btn-ghost btn-sm" type="button" title="Carica desiderata di esempio per testare l'algoritmo">
+              Carica esempio
+            </button>
+            <button id="btnClearDesiderata" class="btn btn-ghost btn-sm btn-danger-text" type="button">
+              Svuota desiderata
+            </button>
+          </div>
+        </div>
+      </details>
+
+      <p class="helper-hint no-print">
+        <strong>Suggerimento:</strong> lascia vuote le caselle in cui sei disponibile.
+      </p>
+
+      <!-- Vista mobile / scheda singola per specializzando -->
+      <div id="desiderataCardsContainer" class="des-cards-grid" hidden></div>
+
+      <!-- Vista griglia stile Google Sheets -->
+      <div id="desiderataSheetContainer" class="sheet-wrapper">
+        <table id="desiderataTable" class="desiderata-table">
+          <!-- Generata da app.js -->
+        </table>
+      </div>
+    </section>
+
+    <!-- TAB 2: TURNI -->
+    <section id="panelSchedule" class="tab-panel" role="tabpanel" aria-labelledby="tabSchedule">
+      <div class="print-header only-print">
+        <h2 id="printTitle">Turni di Reparto — Gennaio 2027</h2>
+      </div>
+
+      <div class="schedule-layout">
+        <div class="schedule-main">
+          <div class="schedule-topbar no-print">
+            <div class="schedule-filters">
+              <label class="inline-field">
+                Evidenzia specializzando:
+                <select id="highlightResidentSelect">
+                  <option value="">— Nessuno —</option>
+                </select>
+              </label>
+              <button id="btnClearHighlightChanges" class="btn btn-ghost btn-sm" type="button" hidden>
+                Nascondi evidenziature modifiche
+              </button>
+            </div>
+            <div class="schedule-quick-actions">
+              <button id="btnCopyTable" class="btn btn-secondary btn-sm" type="button" title="Copia la tabella negli appunti per incollarla in Google Sheets o Excel">
+                📋 Copia per Sheets
+              </button>
+              <button id="btnClearSchedule" class="btn btn-ghost btn-sm btn-danger-text" type="button">
+                Svuota turni
+              </button>
+            </div>
+          </div>
+
+          <div class="schedule-table-wrapper">
+            <table id="scheduleTable" class="schedule-table">
+              <thead>
+                <tr>
+                  <th class="col-weekday">Giorno</th>
+                  <th class="col-daynum">N°</th>
+                  <th class="col-shift">Mattina (8-14)</th>
+                  <th class="col-shift">Pomeriggio (14-20)</th>
+                  <th class="col-night">Notte (20-8) <span class="th-sub">Dom–Ven</span></th>
+                </tr>
+              </thead>
+              <tbody id="scheduleBody">
+                <!-- Generata da app.js -->
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <aside class="schedule-sidebar no-print">
+          <div class="card">
+            <div class="card-header">
+              <h3>Riepilogo Turni</h3>
+              <span class="card-hint">Clicca un nome per evidenziarlo</span>
+            </div>
+            <div class="stats-table-wrap">
+              <table id="statsTable" class="stats-table">
+                <thead>
+                  <tr>
+                    <th>Specializzando</th>
+                    <th title="Mattine">M</th>
+                    <th title="Pomeriggi">P</th>
+                    <th title="Domeniche">Dom</th>
+                    <th title="Notti">N</th>
+                    <th title="Totale turni">Tot</th>
+                    <th title="Giorni con 12h consecutive">12h</th>
+                    <th title="Turni coperti con SP">SP</th>
+                  </tr>
+                </thead>
+                <tbody id="statsBody"></tbody>
+              </table>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-header">
+              <h3>Controllo Regole &amp; Avvisi</h3>
+              <span id="issuesCountBadge" class="status-pill status-ok">OK</span>
+            </div>
+            <ul id="issuesList" class="issues-list"></ul>
+          </div>
+
+          <div class="card rules-card">
+            <div class="card-header">
+              <h3>Regole attive</h3>
+            </div>
+            <ul class="rules-list">
+              <li><strong>Lun–Ven:</strong> 1 Grande (III/IV) + 1 Piccolo (I/II) sia Mattina che Pomeriggio (evitando 12h).</li>
+              <li><strong>Sabato:</strong> 1 Grande + 1 Piccolo fanno <strong>12 ore</strong> (Mattina + Pomeriggio) per distribuire meno sabati a testa.</li>
+              <li><strong>Domenica:</strong> solo 1 Grande al Mattino.</li>
+              <li><strong>Festivi (es. 1 e 6 gen):</strong> nessuna copertura di corsia.</li>
+              <li><strong>Notti:</strong> 1 notte al mese a testa, tra Domenica sera e Venerdì sera.</li>
+              <li><strong>Monto &amp; Smonto:</strong> la notte del giorno D blocca M+P di D e M+P+N di D+1.</li>
+              <li><strong>SP:</strong> usato solo se nessun altro è disponibile.</li>
+              <li><strong>Equità &amp; ravvicinamento:</strong> turni equamente divisi e ravvicinati per persona.</li>
+            </ul>
+          </div>
+        </aside>
+      </div>
+    </section>
+  </main>
+
+  <!-- DIALOG: GESTIONE SPECIALIZZANDI -->
+  <dialog id="residentsDialog" class="app-dialog">
+    <form method="dialog" class="dialog-box">
+      <div class="dialog-header">
+        <h2>Gestisci Specializzandi</h2>
+        <button type="submit" class="icon-close" aria-label="Chiudi">✕</button>
+      </div>
+      <div class="dialog-body">
+        <p class="dialog-desc">
+          Gli specializzandi del <strong>IV e III anno</strong> sono considerati <strong>Grandi</strong>; quelli del <strong>II e I anno</strong> sono <strong>Piccoli</strong>.
+        </p>
+        <div id="residentsEditorList" class="residents-editor-list"></div>
+        <div class="add-resident-row">
+          <input id="newResCognome" type="text" placeholder="Cognome" />
+          <input id="newResNome" type="text" placeholder="Nome" />
+          <select id="newResAnno" aria-label="Anno di specializzazione">
+            <option value="IV">IV Anno</option>
+            <option value="III">III Anno</option>
+            <option value="II">II Anno</option>
+            <option value="I">I Anno</option>
+          </select>
+          <button id="btnAddResident" class="btn btn-primary btn-sm" type="button">+ Aggiungi</button>
+        </div>
+      </div>
+      <div class="dialog-footer">
+        <button id="btnResetDefaultResidents" class="btn btn-ghost btn-sm" type="button">Ripristina Gennaio 2027</button>
+        <button type="submit" class="btn btn-primary">Fatto</button>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- DIALOG: SYNC CLOUD & CONDIVISIONE LINK -->
+  <dialog id="syncDialog" class="app-dialog">
+    <form method="dialog" class="dialog-box">
+      <div class="dialog-header">
+        <h2>Sincronizzazione &amp; Condivisione</h2>
+        <button type="submit" class="icon-close" aria-label="Chiudi">✕</button>
+      </div>
+      <div class="dialog-body">
+        <div class="io-section">
+          <h3>☁ Sincronizzazione Live tra dispositivi (Firebase)</h3>
+          <div id="syncStatusBox" class="sync-status-box status-local">
+            Solo locale (questo dispositivo)
+          </div>
+          <p class="dialog-desc">
+            Collegando un progetto Firebase gratuito, tutti i colleghi che aprono il sito su GitHub Pages vedono e modificano gli stessi desiderata e turni in tempo reale.
+          </p>
+
+          <div class="sync-form-grid">
+            <label class="sync-field">
+              <span>Stanza condivisa (Room ID)</span>
+              <input id="syncRoomId" type="text" placeholder="corsia-gennaio-2027" />
+            </label>
+            <label class="sync-field">
+              <span>Configurazione Firebase (incolla JSON o compila sotto)</span>
+              <textarea id="syncConfigPaste" rows="3" placeholder='{"apiKey": "...", "authDomain": "...", "projectId": "...", "appId": "..."}'></textarea>
+            </label>
+          </div>
+          <div class="io-buttons" style="margin-top: 8px;">
+            <button id="btnSaveConnectSync" class="btn btn-primary btn-sm" type="button">Salva e Connetti</button>
+            <button id="btnDisconnectSync" class="btn btn-ghost btn-sm btn-danger-text" type="button">Disconnetti</button>
+          </div>
+
+          <details class="sync-guide-details">
+            <summary>Guida rapida (2 minuti, gratis) per attivare Firebase su GitHub Pages</summary>
+            <ol class="sync-guide-steps">
+              <li>Vai su <strong>console.firebase.google.com</strong> e crea un progetto gratuito (es. <code>turni-corsia</code>).</li>
+              <li>In <strong>Build → Authentication → Sign-in method</strong> attiva <strong>Anonymous</strong>.</li>
+              <li>In <strong>Build → Firestore Database</strong> crea il database (Standard, <code>europe-west1</code>), poi in <strong>Rules</strong> incolla il file <code>firestore.rules</code> del repository e premi <strong>Publish</strong>.</li>
+              <li>In <strong>Impostazioni progetto → Le tue app → Web (&lt;/&gt;)</strong> copia <code>firebaseConfig</code> e incollalo in <code>js/firebase-config.js</code> su GitHub Pages (così tutti i colleghi si connettono in automatico senza fare nulla!).</li>
+            </ol>
+          </details>
+        </div>
+
+        <hr class="io-sep" />
+
+        <div class="io-section">
+          <h3>📲 Condivisione rapida via Link (WhatsApp · zero account)</h3>
+          <p class="dialog-desc">
+            Funziona subito anche senza Firebase: genera un link con i desiderata di un singolo specializzando (quando lo apri su un altro dispositivo, li <strong>unisce</strong> senza cancellare quelli degli altri!).
+          </p>
+          <div class="share-res-row">
+            <select id="shareResidentSelect" aria-label="Specializzando da condividere"></select>
+            <button id="btnCopyResidentLink" class="btn btn-accent btn-sm" type="button">📲 Copia link desiderata</button>
+          </div>
+          <div class="io-buttons" style="margin-top: 8px;">
+            <button id="btnCopyFullLink" class="btn btn-secondary btn-sm" type="button">🔗 Copia link completo (tutti + turni)</button>
+          </div>
+        </div>
+      </div>
+      <div class="dialog-footer">
+        <button type="submit" class="btn btn-secondary">Chiudi</button>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- DIALOG: ESPORTA / IMPORTA -->
+  <dialog id="exportDialog" class="app-dialog">
+    <form method="dialog" class="dialog-box">
+      <div class="dialog-header">
+        <h2>Esporta / Importa dati</h2>
+        <button type="submit" class="icon-close" aria-label="Chiudi">✕</button>
+      </div>
+      <div class="dialog-body">
+        <div class="io-section">
+          <h3>Esporta Turni</h3>
+          <p class="dialog-desc">Scarica i turni in formato Excel/CSV oppure salva l'intero progetto (desiderata + turni + specializzandi) in JSON per condividerlo coi colleghi.</p>
+          <div class="io-buttons">
+            <button id="btnExportCSV" class="btn btn-primary" type="button">⬇ Scarica Turni (.csv per Excel)</button>
+            <button id="btnExportJSON" class="btn btn-secondary" type="button">⬇ Salva Backup completo (.json)</button>
+          </div>
+        </div>
+        <hr class="io-sep" />
+        <div class="io-section">
+          <h3>Importa Backup (.json)</h3>
+          <p class="dialog-desc">Carica un file <code>.json</code> esportato in precedenza o ricevuto da un collega.</p>
+          <input id="importJsonFile" type="file" accept=".json,application/json" />
+        </div>
+      </div>
+      <div class="dialog-footer">
+        <button type="submit" class="btn btn-secondary">Chiudi</button>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- TOAST -->
+  <div id="toast" class="toast no-print" role="status" aria-live="polite" hidden></div>
+</body>
+</html>
